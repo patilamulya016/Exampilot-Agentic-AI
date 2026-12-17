@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ExamPilot | Agentic Study Assistant</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-mark">✦</span><span>ExamPilot</span></div>
+    <p class="tagline">Agentic AI Study Assistant</p>
+    <nav>
+      <a class="active" href="#dashboard">▦ &nbsp; Dashboard</a>
+      <a href="#exams">▤ &nbsp; My Exams</a>
+      <a href="#study-plan">◷ &nbsp; Study Planner</a>
+      <a href="#insights">◈ &nbsp; AI Insights</a>
+    </nav>
+    <div class="side-note"><span class="pulse"></span> Local planning agent ready</div>
+  </aside>
+  <main class="main" id="dashboard">
+    <header class="topbar">
+      <div><p class="eyebrow">YOUR PERSONAL ACADEMIC COMMAND CENTRE</p><h1>Good day, Student <span>✦</span></h1><p class="muted">Plan smarter. Prepare confidently. Stay ahead.</p></div>
+      <a class="button primary" href="#add-exam">＋ Add exam</a>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}{% for category, message in messages %}<div class="toast {{category}}">{{message}}</div>{% endfor %}{% endif %}
+    {% endwith %}
+
+    <section class="hero">
+      <div class="hero-copy"><div class="pill">✦ SMART PLANNING MODE</div><h2>Your exams, intelligently organised.</h2>
+      <p>Your planning agent checks exam dates, prioritises difficult subjects and creates a study schedule that adapts when plans change.</p>
+      <a class="button light" href="#study-plan">View my study plan&nbsp; →</a></div>
+      <div class="hero-art"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="calendar-art"><b>JAN</b><strong>10</strong><small>STUDY • FOCUS • GROW</small></div><div class="spark s1">✦</div><div class="spark s2">✧</div></div>
+    </section>
+
+    <section class="stats">
+      <article class="stat"><div class="stat-icon violet">▤</div><p>Total exams</p><strong>{{ exams|length }}</strong><small>Saved in your timetable</small></article>
+      <article class="stat"><div class="stat-icon blue">◷</div><p>Upcoming exams</p><strong>{{ upcoming|length }}</strong><small>From today onwards</small></article>
+      <article class="stat"><div class="stat-icon orange">⚑</div><p>Urgent exams</p><strong>{{ urgent }}</strong><small>Within the next 3 days</small></article>
+      <article class="stat"><div class="stat-icon green">✓</div><p>Study progress</p><strong>{{ progress }}%</strong><small>{{ completed }} completed sessions</small></article>
+    </section>
+
+    <section class="grid-two" id="exams">
+      <div class="panel">
+        <div class="section-head"><div><p class="eyebrow">YOUR SCHEDULE</p><h2>Upcoming examinations</h2></div><a href="#add-exam" class="text-link">＋ Add new</a></div>
+        {% if exams %}
+        <div class="exam-list">
+          {% for exam in exams %}
+          <div class="exam-row">
+            <div class="date-tile"><b>{{ exam.exam_date[8:10] }}</b><small>{{ exam.exam_date[5:7] }}/{{ exam.exam_date[0:4] }}</small></div>
+            <div class="exam-info"><b>{{ exam.subject }}</b><span>{{ exam.exam_time }} · {{ exam.room or 'Room not set' }}</span><small>Difficulty: {{ '★' * exam.difficulty }}{{ '☆' * (5-exam.difficulty) }} {% if exam.topics %}· {{ exam.topics }}{% endif %}</small></div>
+            <form method="post" action="{{ url_for('delete_exam', exam_id=exam.id) }}" onsubmit="return confirm('Delete this exam and its study sessions?')"><button class="icon-button" title="Delete exam">×</button></form>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}<div class="empty"><div>▤</div><b>No exams added yet</b><p>Add your exam details to let the agent plan your preparation.</p></div>{% endif %}
+      </div>
+      <div class="panel" id="add-exam">
+        <div class="section-head"><div><p class="eyebrow">BUILD YOUR TIMETABLE</p><h2>Add an examination</h2></div><span class="mini-badge">NEW</span></div>
+        <form class="exam-form" method="post" action="{{ url_for('add_exam') }}">
+          <label>Subject name<input name="subject" placeholder="e.g. Python Programming" required></label>
+          <div class="form-row"><label>Exam date<input type="date" name="exam_date" min="{{ today }}" required></label><label>Exam time<input type="time" name="exam_time" value="09:30" required></label></div>
+          <label>Exam room<input name="room" placeholder="e.g. Room 101"></label>
+          <label>Difficulty <span class="hint">(1 = easy, 5 = difficult)</span><select name="difficulty"><option value="1">1 - Very easy</option><option value="2">2 - Easy</option><option value="3" selected>3 - Medium</option><option value="4">4 - Difficult</option><option value="5">5 - Very difficult</option></select></label>
+          <label>Topics to prepare <span class="hint">(comma separated)</span><textarea name="topics" rows="2" placeholder="Loops, Functions, Lists, File handling"></textarea></label>
+          <button class="button primary full">Save examination&nbsp; →</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="panel planner-panel" id="study-plan">
+      <div class="section-head"><div><p class="eyebrow">PERSONALISED PREPARATION</p><h2>Your intelligent study plan</h2><p class="muted">The agent distributes preparation sessions using exam urgency and subject difficulty.</p></div>
+        <form method="post" action="{{ url_for('plan') }}" class="generate-form"><label>Hours/day <select name="hours"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label><button class="button primary">✦ Generate with AI agent</button></form>
+      </div>
+      <div class="progress-line"><div><span>Overall completion</span><b>{{ progress }}%</b></div><div class="track"><span style="width:{{ progress }}%"></span></div></div>
+      {% if tasks %}
+      <div class="task-list">
+        {% for task in tasks %}
+        <div class="task-row {% if task.status == 'Completed' %}done{% endif %}">
+          <div class="task-check">{% if task.status == 'Completed' %}✓{% else %}◷{% endif %}</div>
+          <div class="task-info"><b>{{ task.subject }} — {{ task.topic }}</b><span>{{ task.task_date }} · {{ task.start_time }} · {{ task.duration }} min</span></div>
+          {% if task.status == 'Completed' %}<span class="status done-label">Completed</span>{% else %}
+          <div class="task-actions"><form method="post" action="{{ url_for('complete_task', task_id=task.id) }}"><button class="small-button">Mark done</button></form><form method="post" action="{{ url_for('missed_task', task_id=task.id) }}"><button class="small-button subtle">Move to tomorrow</button></form></div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}<div class="empty compact"><div>✦</div><b>Your study plan is waiting</b><p>Add exams and generate a personalised plan.</p></div>{% endif %}
+    </section>
+
+    <section class="grid-two" id="insights">
+      <div class="panel insight-panel"><div class="section-head"><div><p class="eyebrow">AGENT OBSERVATIONS</p><h2>Smart insights</h2></div><span class="sparkle">✦</span></div>
+        {% if conflicts %}<div class="warning"><b>⚠ Same-day exam warning</b>{% for c in conflicts %}<p>{{ c }}</p>{% endfor %}</div>{% else %}<div class="success-note">✓ No same-day exam clashes detected in your current list.</div>{% endif %}
+        <div class="insight-item"><span>01</span><div><b>Prioritise difficult subjects</b><p>Subjects with higher difficulty ratings receive extra attention in the generated plan.</p></div></div>
+        <div class="insight-item"><span>02</span><div><b>Adapt when plans change</b><p>Use “Move to tomorrow” when you miss a study session.</p></div></div>
+      </div>
+      <div class="panel assistant-panel"><div class="section-head"><div><p class="eyebrow">ASK YOUR STUDY AGENT</p><h2>AI student assistant</h2></div><div class="agent-avatar">✦</div></div>
+        <div class="chat-intro">Hello! I can inspect your saved timetable and study progress. What would you like help with?</div>
+        <div class="suggestions"><button type="button" data-q="Which subject should I study today?">Today's priority</button><button type="button" data-q="Show my study progress">My progress</button><button type="button" data-q="Do I have any exam conflicts?">Check conflicts</button></div>
+        <form id="chat-form" class="chat-form"><input id="question" placeholder="Ask: Which subject should I study today?" required><button class="button primary">Ask&nbsp; ↑</button></form>
+        <div id="chat-answer" class="chat-answer" aria-live="polite"></div>
+        <small class="disclaimer">Prototype note: this version uses a local decision-making agent, not a connected large language model.</small>
+      </div>
+    </section>
+    <footer>ExamPilot <span>•</span> Plan with purpose. Prepare with confidence.</footer>
+  </main>
+</div>
+<script>
+document.querySelectorAll('[data-q]').forEach(b=>b.addEventListener('click',()=>{document.getElementById('question').value=b.dataset.q;}));
+document.getElementById('chat-form').addEventListener('submit', async e=>{
+  e.preventDefault();
+  const input=document.getElementById('question'), out=document.getElementById('chat-answer');
+  out.textContent='Your study agent is thinking…';
+  try {
+    const res=await fetch('/assistant',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({question:input.value})});
+    const data=await res.json(); out.textContent=data.answer;
+  } catch(err) { out.textContent='Could not reach the local assistant. Please try again.'; }
+});
+</script>
+</body></html>
